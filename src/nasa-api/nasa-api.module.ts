@@ -12,7 +12,7 @@ import { AppConfigModule } from '@src/config/app-config.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         baseURL: configService.get<string>('NASA_API_BASE_URL'),
-        timeout: 10000,
+        timeout: 100000,
       })
     })
   ],

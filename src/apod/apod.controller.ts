@@ -12,7 +12,7 @@ export class ApodController {
     return this.apodService.getTodayApod()
   }
 
-  @Get('data/:date')
+  @Get('date/:date')
   getByDate(@Param('date') date:string){
     return this.apodService.getByDate(date)
   }
