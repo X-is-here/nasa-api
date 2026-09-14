@@ -1,0 +1,227 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --------------------------------------
+// 1. AUTH & USER MODELS
+// --------------------------------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  firstName    String?
+  lastName     String?
+  role         Role           @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  refreshTokens RefreshToken[]
+  favorites    Favorite[]
+  collections  Collection[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isRevoked Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// --------------------------------------
+// 2. NASA DATA DOMAIN MODELS
+// --------------------------------------
+
+model Apod {
+  id             String    @id @default(uuid())
+  date           String    @unique // YYYY-MM-DD
+  title          String
+  explanation    String    @db.Text
+  url            String
+  hdUrl          String?
+  mediaType      String
+  serviceVersion String
+  copyright      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  favorites      Favorite[]
+
+  @@index([date])
+  @@map("apods")
+}
+
+model MarsRover {
+  id          Int         @id // NASA Rover ID
+  name        String      @unique
+  landingDate String
+  launchDate  String
+  status      String
+  maxSol      Int
+  maxDate     String
+  totalPhotos Int
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  cameras     MarsCamera[]
+  photos      MarsPhoto[]
+
+  @@map("mars_rovers")
+}
+
+model MarsCamera {
+  id       Int        @id @default(autoincrement())
+  nasaId   Int
+  name     String
+  fullName String
+  roverId  Int
+  rover    MarsRover  @relation(fields: [roverId], references: [id], onDelete: Cascade)
+
+  photos   MarsPhoto[]
+
+  @@unique([nasaId, roverId])
+  @@map("mars_cameras")
+}
+
+model MarsPhoto {
+  id        Int        @id // NASA Photo ID
+  sol       Int
+  imgSrc    String
+  earthDate String
+  roverId   Int
+  rover     MarsRover  @relation(fields: [roverId], references: [id], onDelete: NoAction)
+  cameraId  Int
+  camera    MarsCamera @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  favorites Favorite[]
+
+  @@index([earthDate])
+  @@index([roverId, sol])
+  @@map("mars_photos")
+}
+
+model Asteroid {
+  id                     String     @id // NASA Neo Reference ID
+  name                   String
+  nasaJplUrl             String
+  absoluteMagnitudeH     Float
+  estimatedDiameterMin   Float
+  estimatedDiameterMax   Float
+  isPotentiallyHazardous Boolean
+  closeApproachDate      String
+  missDistanceKm         Float
+  relativeVelocityKmh    Float
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  favorites              Favorite[]
+
+  @@index([closeApproachDate])
+  @@index([isPotentiallyHazardous])
+  @@map("asteroids")
+}
+
+// --------------------------------------
+// 3. USER INTERACTION MODELS
+// --------------------------------------
+
+enum EntityType {
+  APOD
+  MARS_PHOTO
+  ASTEROID
+}
+
+model Favorite {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType  EntityType
+
+  apodId      String?
+  apod        Apod?      @relation(fields: [apodId], references: [id], onDelete: Cascade)
+
+  marsPhotoId Int?
+  marsPhoto   MarsPhoto? @relation(fields: [marsPhotoId], references: [id], onDelete: Cascade)
+
+  asteroidId  String?
+  asteroid    Asteroid?  @relation(fields: [asteroidId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime   @default(now())
+
+  @@unique([userId, apodId])
+  @@unique([userId, marsPhotoId])
+  @@unique([userId, asteroidId])
+  @@map("favorites")
+}
+
+model Collection {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  isPublic    Boolean          @default(false)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  items       CollectionItem[]
+
+  @@map("collections")
+}
+
+model CollectionItem {
+  id           String     @id @default(uuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  entityType   EntityType
+  entityId     String     // Stores Apod ID, MarsPhoto ID (stringified), or Asteroid ID
+  notes        String?
+  addedAt      DateTime   @default(now())
+
+  @@unique([collectionId, entityType, entityId])
+  @@map("collection_items")
+}
+
+// --------------------------------------
+// 4. SYSTEM & BACKGROUND SYNC LOGS
+// --------------------------------------
+
+enum SyncStatus {
+  IN_PROGRESS
+  SUCCESS
+  FAILED
+}
+
+model SyncLog {
+  id            String     @id @default(uuid())
+  targetEntity  String     // "APOD", "MARS_ROVER", "NEO"
+  status        SyncStatus
+  recordsSynced Int        @default(0)
+  errorMessage  String?    @db.Text
+  startedAt     DateTime   @default(now())
+  completedAt   DateTime?
+
+  @@index([targetEntity, status])
+  @@map("sync_logs")
+}
