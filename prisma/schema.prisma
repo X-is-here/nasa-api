@@ -122,26 +122,33 @@ model MarsPhoto {
 }
 
 model Asteroid {
-  id                     String     @id // NASA Neo Reference ID
-  name                   String
-  nasaJplUrl             String
-  absoluteMagnitudeH     Float
-  estimatedDiameterMin   Float
-  estimatedDiameterMax   Float
-  isPotentiallyHazardous Boolean
-  closeApproachDate      String
-  missDistanceKm         Float
-  relativeVelocityKmh    Float
-  createdAt              DateTime   @default(now())
-  updatedAt              DateTime   @updatedAt
+  id                        String   @id // NASA NEO ID ("3689273")
+  neoReferenceId            String
+  name                      String
+  nasaJplUrl                String
+  absoluteMagnitude         Float
+  estimatedDiameterMinKm     Float
+  estimatedDiameterMaxKm     Float
+  isPotentiallyHazardous     Boolean
+  isSentryObject            Boolean
+  closeApproachDate         String   // YYYY-MM-DD
+  closeApproachDateFull     String?  // e.g. "2026-Sep-02 07:17"
+  epochDateCloseApproach    BigInt?
+  relativeVelocityKmS       Float
+  relativeVelocityKmh       Float
+  missDistanceAstronomical  Float
+  missDistanceLunar         Float
+  missDistanceKm            Float
+  orbitingBody              String
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
-  favorites              Favorite[]
+  // 👈 Add back-relation to Favorite model
+  favorites                 Favorite[]
 
   @@index([closeApproachDate])
   @@index([isPotentiallyHazardous])
-  @@map("asteroids")
 }
-
 // --------------------------------------
 // 3. USER INTERACTION MODELS
 // --------------------------------------
